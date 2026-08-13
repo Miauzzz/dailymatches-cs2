@@ -26,6 +26,10 @@ app.use(express.static(path.join(__dirname, 'public')));
 const processedSignatures = new Set();
 const MAX_MATCHES = 50;
 
+app.get('/health', (req, res) => {
+  res.json({ status: 'ok' });
+});
+
 function extractStreamerId(payload) {
   return payload?.player?.steamid || payload?.provider?.steamid || null;
 }

@@ -92,10 +92,23 @@
       text-align: right;
     }
     .hidden { display: none !important; }
+    .reconnect-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      font-size: 9px;
+      color: #ffca28;
+      background: rgba(0,0,0,0.6);
+      padding: 2px 6px;
+      border-radius: 8px;
+      letter-spacing: 0.5px;
+    }
+    #widget { position: relative; }
   </style>
 </head>
 <body>
   <div id="widget" class="widget">
+    <div id="reconnect" class="reconnect-badge hidden">reconectando</div>
     <div id="loading" class="state">Cargando...</div>
     <div id="error" class="state hidden"></div>
     <div id="content" class="hidden">
@@ -126,6 +139,9 @@
       const deltaEl = document.getElementById('delta');
       const staleEl = document.getElementById('stale');
       const matchesEl = document.getElementById('matches');
+      const reconnectEl = document.getElementById('reconnect');
+
+      const CACHE_KEY = `cs2_state_${window.location.search}`;
 
       function showError(message) {
         loadingEl.classList.add('hidden');
@@ -149,6 +165,17 @@
 
       function formatScore(m) {
         return `${m.playerTeamRounds}-${m.enemyTeamRounds}`;
+      }
+
+      function cacheState(state) {
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function loadCachedState() {
+        try {
+          const raw = localStorage.getItem(CACHE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
       }
 
       function render(state) {
@@ -195,19 +222,32 @@
         return;
       }
 
+      // Cache instantáneo para refrescos durante sueño de la app
+      const cached = loadCachedState();
+      if (cached) render(cached);
+
+      // Un único ping al cargar para despertar la app (fire-and-forget)
+      fetch('/health').catch(() => {});
+
       const socket = io();
 
       socket.on('connect', () => {
         console.log('[Widget] Conectado');
+        reconnectEl.classList.add('hidden');
         socket.emit('subscribe', streamerId);
       });
 
-      socket.on('initialState', render);
-      socket.on('matchUpdate', render);
+      socket.on('initialState', (state) => { cacheState(state); render(state); });
+      socket.on('matchUpdate', (state) => { cacheState(state); render(state); });
+
+      socket.on('disconnect', () => {
+        console.warn('[Widget] Desconectado - mostrando última state');
+        reconnectEl.classList.remove('hidden');
+      });
 
       socket.on('connect_error', (err) => {
         console.error('[Widget] Error de conexión:', err);
-        showError('No se pudo conectar al servidor');
+        reconnectEl.classList.remove('hidden');
       });
 
       socket.on('error', (payload) => {
