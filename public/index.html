@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CS2 History Widget</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: transparent;
+      color: #fff;
+    }
+    .widget {
+      width: 340px;
+      background: rgba(0, 0, 0, 0.82);
+      border-radius: 10px;
+      padding: 14px;
+      backdrop-filter: blur(5px);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid #ff9800;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .header .nick {
+      font-size: 16px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .header .points {
+      font-size: 20px;
+      font-weight: 800;
+      color: #ff9800;
+    }
+    .session {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #ccc;
+      margin-bottom: 12px;
+    }
+    .session .delta.positive { color: #69f0ae; }
+    .session .delta.negative { color: #ff8a80; }
+    .session .delta.neutral { color: #bdbdbd; }
+    .matches {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .match {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .match-map {
+      font-weight: 600;
+      flex: 1;
+    }
+    .match-score {
+      font-weight: 700;
+      margin-right: 10px;
+    }
+    .match-result {
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      font-size: 11px;
+    }
+    .result-victoria { background: #2e7d32; }
+    .result-empate { background: #757575; }
+    .result-derrota { background: #c62828; }
+    .state {
+      text-align: center;
+      padding: 24px;
+      font-size: 14px;
+      color: #aaa;
+    }
+    .stale {
+      font-size: 10px;
+      color: #ffca28;
+      margin-top: 4px;
+      text-align: right;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div id="widget" class="widget">
+    <div id="loading" class="state">Cargando...</div>
+    <div id="error" class="state hidden"></div>
+    <div id="content" class="hidden">
+      <div class="header">
+        <span id="nick" class="nick">Streamer</span>
+        <span id="points" class="points">-</span>
+      </div>
+      <div class="session">
+        <span>Balance sesión</span>
+        <span id="delta" class="delta neutral">0</span>
+      </div>
+      <div id="stale" class="stale hidden">Puntos pendientes de actualización</div>
+      <ul id="matches" class="matches"></ul>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const streamerId = params.get('streamerId');
+
+      const loadingEl = document.getElementById('loading');
+      const errorEl = document.getElementById('error');
+      const contentEl = document.getElementById('content');
+      const nickEl = document.getElementById('nick');
+      const pointsEl = document.getElementById('points');
+      const deltaEl = document.getElementById('delta');
+      const staleEl = document.getElementById('stale');
+      const matchesEl = document.getElementById('matches');
+
+      function showError(message) {
+        loadingEl.classList.add('hidden');
+        contentEl.classList.add('hidden');
+        errorEl.textContent = message;
+        errorEl.classList.remove('hidden');
+      }
+
+      function showContent() {
+        loadingEl.classList.add('hidden');
+        errorEl.classList.add('hidden');
+        contentEl.classList.remove('hidden');
+      }
+
+      function formatDate(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+      }
+
+      function formatScore(m) {
+        return `${m.playerTeamRounds}-${m.enemyTeamRounds}`;
+      }
+
+      function render(state) {
+        nickEl.textContent = state.nick || state.streamerId;
+        pointsEl.textContent = state.currentPoints !== null ? state.currentPoints : '-';
+        deltaEl.textContent = `${state.sessionDelta >= 0 ? '+' : ''}${state.sessionDelta}`;
+        deltaEl.className = 'delta ' + (state.sessionDelta > 0 ? 'positive' : state.sessionDelta < 0 ? 'negative' : 'neutral');
+
+        if (state.pointsStale) staleEl.classList.remove('hidden');
+        else staleEl.classList.add('hidden');
+
+        matchesEl.innerHTML = '';
+        const matches = (state.matches || []).slice().reverse();
+
+        if (matches.length === 0) {
+          const li = document.createElement('li');
+          li.className = 'state';
+          li.textContent = 'Sin partidas registradas';
+          matchesEl.appendChild(li);
+          showContent();
+          return;
+        }
+
+        matches.forEach(m => {
+          const li = document.createElement('li');
+          li.className = 'match';
+          li.innerHTML = `
+            <span class="match-map">${m.mapName}</span>
+            <span class="match-score">${formatScore(m)}</span>
+            <span class="match-result result-${m.result}">${m.result}</span>
+          `;
+          const meta = document.createElement('div');
+          meta.style.cssText = 'text-align:right;color:#bbb;font-size:10px;min-width:50px;';
+          meta.innerHTML = `<div>${formatDate(m.playedAt)}</div>`;
+          li.appendChild(meta);
+          matchesEl.appendChild(li);
+        });
+
+        showContent();
+      }
+
+      if (!streamerId) {
+        showError('Falta ?streamerId= en la URL');
+        return;
+      }
+
+      const socket = io();
+
+      socket.on('connect', () => {
+        console.log('[Widget] Conectado');
+        socket.emit('subscribe', streamerId);
+      });
+
+      socket.on('initialState', render);
+      socket.on('matchUpdate', render);
+
+      socket.on('connect_error', (err) => {
+        console.error('[Widget] Error de conexión:', err);
+        showError('No se pudo conectar al servidor');
+      });
+
+      socket.on('error', (payload) => {
+        showError(payload.error || 'Error del servidor');
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,215 @@
+require('dotenv').config();
+const path = require('path');
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const mongoose = require('mongoose');
+
+const Player = require('./models/Player');
+const { getSessionStart } = require('./utils/session');
+const { getPremierPoints } = require('./services/cs2ApiService');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST']
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+const processedSignatures = new Set();
+const MAX_MATCHES = 50;
+
+function extractStreamerId(payload) {
+  return payload?.player?.steamid || payload?.provider?.steamid || null;
+}
+
+function extractRounds(payload) {
+  const map = payload?.map || {};
+  const ct = map?.team_ct?.score ?? map?.teamct?.score ?? map?.team_ct_score;
+  const t = map?.team_t?.score ?? map?.teamt?.score ?? map?.team_t_score;
+  return { ct, t };
+}
+
+function calculateResult(playerTeamRounds, enemyTeamRounds) {
+  if (playerTeamRounds > enemyTeamRounds) return 'victoria';
+  if (playerTeamRounds === enemyTeamRounds) return 'empate';
+  return 'derrota';
+}
+
+function buildSignature(streamerId, mapName, playerTeamRounds, enemyTeamRounds) {
+  return `${streamerId}:${mapName}:${playerTeamRounds}:${enemyTeamRounds}`;
+}
+
+async function getStreamerState(streamerId) {
+  const player = await Player.findOne({ steamId64: streamerId });
+
+  if (!player) {
+    return { streamerId, nick: streamerId, currentPoints: null, pointsStale: false, sessionDelta: 0, matches: [] };
+  }
+
+  const all = player.matches || [];
+  const sessionStartMs = getSessionStart().toDate().getTime();
+
+  const sessionDelta = all
+    .filter(m => m.playedAt && new Date(m.playedAt).getTime() >= sessionStartMs)
+    .reduce((sum, m) => sum + (m.pointsChange || 0), 0);
+
+  const latest = all[all.length - 1];
+  const currentPoints = latest?.currentPremierPoints ?? null;
+  const pointsStale = latest?.currentPremierPoints === null;
+
+  const last5 = all.slice(-5).reverse();
+
+  return { streamerId, nick: player.nick || streamerId, currentPoints, pointsStale, sessionDelta, matches: last5 };
+}
+
+async function processGsiPayload(payload) {
+  const streamerId = extractStreamerId(payload);
+  if (!streamerId) {
+    console.warn('[GSI] Payload sin steamid identificable');
+    return;
+  }
+
+  const phase = payload?.map?.phase;
+  if (phase !== 'gameover') return;
+
+  const mapName = payload?.map?.name;
+  const playerTeam = payload?.player?.team;
+
+  if (!mapName || !playerTeam) {
+    console.warn('[GSI] gameover sin mapName o player.team');
+    return;
+  }
+
+  const { ct, t } = extractRounds(payload);
+  if (ct === undefined || t === undefined) {
+    console.warn('[GSI] gameover sin scores de equipos');
+    return;
+  }
+
+  const playerTeamRounds = playerTeam === 'CT' ? ct : t;
+  const enemyTeamRounds = playerTeam === 'CT' ? t : ct;
+  const result = calculateResult(playerTeamRounds, enemyTeamRounds);
+
+  const signature = buildSignature(streamerId, mapName, playerTeamRounds, enemyTeamRounds);
+  if (processedSignatures.has(signature)) return;
+
+  let player = await Player.findOne({ steamId64: streamerId });
+  if (!player) {
+    player = await Player.create({
+      steamId64: streamerId,
+      nick: payload?.player?.name || streamerId
+    });
+  }
+
+  const last = player.matches[player.matches.length - 1];
+  if (last &&
+      last.mapName === mapName &&
+      last.playerTeamRounds === playerTeamRounds &&
+      last.enemyTeamRounds === enemyTeamRounds) {
+    processedSignatures.add(signature);
+    return;
+  }
+
+  processedSignatures.add(signature);
+
+  console.log(`[GSI] Partida finalizada detectada para ${streamerId}: ${mapName} ${playerTeamRounds}-${enemyTeamRounds} (${result})`);
+
+  await new Promise(resolve => setTimeout(resolve, 45000));
+
+  const currentPremierPoints = await getPremierPoints(streamerId);
+  let pointsChange = null;
+  let pointsStale = false;
+
+  if (currentPremierPoints !== null) {
+    const previousMatch = [...player.matches].reverse().find(m => m.currentPremierPoints !== null);
+    const previousPoints = previousMatch?.currentPremierPoints;
+    pointsChange = previousPoints !== undefined && previousPoints !== null
+      ? currentPremierPoints - previousPoints
+      : 0;
+  } else {
+    pointsStale = true;
+  }
+
+  player.matches.push({
+    mapName,
+    playerTeamRounds,
+    enemyTeamRounds,
+    result,
+    currentPremierPoints,
+    pointsChange
+  });
+  if (player.matches.length > MAX_MATCHES) {
+    player.matches = player.matches.slice(-MAX_MATCHES);
+  }
+  await player.save();
+
+  console.log(`[GSI] Partida guardada para ${streamerId}. pointsStale=${pointsStale}`);
+
+  const state = await getStreamerState(streamerId);
+  io.to(streamerId).emit('matchUpdate', { ...state, pointsStale });
+}
+
+app.post('/gsi', async (req, res) => {
+  res.status(200).send('ok');
+
+  try {
+    await processGsiPayload(req.body);
+  } catch (err) {
+    console.error('[GSI] Error procesando payload:', err);
+  }
+});
+
+io.on('connection', (socket) => {
+  console.log('[Socket] Cliente conectado');
+
+  socket.on('subscribe', async (streamerId) => {
+    try {
+      if (!streamerId || typeof streamerId !== 'string') {
+        socket.emit('error', { error: 'streamerId inválido' });
+        return;
+      }
+
+      socket.join(streamerId);
+      console.log(`[Socket] Cliente suscrito a room ${streamerId}`);
+
+      const state = await getStreamerState(streamerId);
+      socket.emit('initialState', state);
+    } catch (err) {
+      console.error('[Socket] Error en subscribe:', err);
+      socket.emit('error', { error: 'Error cargando estado inicial' });
+    }
+  });
+
+  socket.on('disconnect', () => {
+    console.log('[Socket] Cliente desconectado');
+  });
+});
+
+app.use((err, req, res, next) => {
+  console.error('[Express] Error:', err);
+  res.status(500).json({ error: err.message || 'Error interno del servidor' });
+});
+
+async function connectDB() {
+  await mongoose.connect(process.env.MONGODB_URI);
+  console.log('[DB] MongoDB conectado');
+}
+
+connectDB()
+  .then(() => {
+    server.listen(PORT, () => {
+      console.log(`[Server] Escuchando en http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('[DB] Error conectando a MongoDB:', err.message);
+    process.exit(1);
+  });

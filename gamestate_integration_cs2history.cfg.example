@@ -1,0 +1,15 @@
+"cs2history_1.0.0"
+{
+ "uri" "http://localhost:3000/gsi"
+ "timeout" "5.0"
+ "buffer" "0.1"
+ "throttle" "0.5"
+ "heartbeat" "10.0"
+ "data"
+ {
+   "provider" "1"
+   "map" "1"
+   "player" "1"
+   "allplayers" "0"
+ }
+}
