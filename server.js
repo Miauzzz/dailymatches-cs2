@@ -102,6 +102,74 @@ app.post('/players', async (req, res) => {
   }
 });
 
+app.post('/players/:steamId64/matches', async (req, res) => {
+  try {
+    const { steamId64 } = req.params;
+    const input = Array.isArray(req.body) ? req.body : [req.body];
+
+    const validResults = ['victoria', 'empate', 'derrota'];
+    const matches = [];
+    for (const m of input) {
+      if (!m || typeof m.mapName !== 'string' || !validResults.includes(m.result) ||
+          typeof m.playerTeamRounds !== 'number' || typeof m.enemyTeamRounds !== 'number') {
+        return res.status(400).json({
+          error: 'Cada match requiere mapName (string), playerTeamRounds (number), enemyTeamRounds (number) y result (victoria|empate|derrota)'
+        });
+      }
+      const playedAt = m.playedAt && !Number.isNaN(new Date(m.playedAt).getTime())
+        ? new Date(m.playedAt)
+        : new Date();
+      matches.push({
+        mapName: m.mapName,
+        mode: m.mode || '',
+        playerTeamRounds: m.playerTeamRounds,
+        enemyTeamRounds: m.enemyTeamRounds,
+        result: m.result,
+        currentPremierPoints: m.currentPremierPoints ?? null,
+        pointsChange: m.pointsChange ?? null,
+        playedAt
+      });
+    }
+
+    let player = await Player.findOne({ steamId64 });
+    if (!player) {
+      player = await Player.create({ steamId64, nick: '', alias: '' });
+    }
+
+    player.matches.push(...matches);
+    if (player.matches.length > MAX_MATCHES) {
+      player.matches = player.matches.slice(-MAX_MATCHES);
+    }
+    await player.save();
+
+    const state = await getStreamerState(steamId64);
+    io.to(steamId64).emit('initialState', state);
+    res.json({ ok: true, added: matches.length, state });
+  } catch (err) {
+    console.error('[Admin] Error agregando matches:', err);
+    res.status(500).json({ error: 'Error agregando matches' });
+  }
+});
+
+app.delete('/players/:steamId64/matches', async (req, res) => {
+  try {
+    const { steamId64 } = req.params;
+    const player = await Player.findOne({ steamId64 });
+    if (!player) {
+      return res.status(404).json({ error: 'Player no encontrado' });
+    }
+    player.matches = [];
+    await player.save();
+
+    const state = await getStreamerState(steamId64);
+    io.to(steamId64).emit('initialState', state);
+    res.json({ ok: true, state });
+  } catch (err) {
+    console.error('[Admin] Error limpiando matches:', err);
+    res.status(500).json({ error: 'Error limpiando matches' });
+  }
+});
+
 app.put('/players/:steamId64', async (req, res) => {
   try {
     const { steamId64 } = req.params;

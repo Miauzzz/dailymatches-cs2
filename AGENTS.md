@@ -48,6 +48,16 @@ Widget para OBS que muestra en tiempo real las estadísticas de mis partidas de 
 - Hacer push del nuevo subdocumento `Match` al array `matches` del Player y, si supera **50** entradas, recortar a las últimas 50 (mantiene el balance de sesión correcto: nunca se pierden partidas del día actual).
 - Guardar el documento `Player`.
 
+### Endpoints auxiliares (admin/debug, sin auth)
+- `GET /health` — estado de la app.
+- `GET|POST /devtest` — ver/activar el modo devtest.
+- `GET /players` — listado de players (steamId64, nick, alias, totalMatches).
+- `GET /players/:steamId64` — estado completo de un player.
+- `POST /players` — crear/actualizar player (steamId64, nick, alias).
+- `PUT /players/:steamId64` — actualizar nick/alias.
+- `POST /players/:steamId64/matches` — insertar partidas manualmente (una o un array). Útil para pruebas sin jugar.
+- `DELETE /players/:steamId64/matches` — vaciar las partidas de un player.
+
 ### Emisión en tiempo real
 - Emitir un evento por WebSockets (Socket.io) inmediatamente después de guardar la partida.
 - El payload debe incluir los datos necesarios para actualizar el widget sin recargar la página.

@@ -29,12 +29,10 @@
       position: relative;
       width: min(100%, 770px);
       min-height: 165px;
-      padding: 16px 18px;
+      padding: 14px 18px 14px 12px;
       overflow: hidden;
-      background: var(--panel);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(52, 52, 54, 0.94);
+      border-left: 8px solid #dde1e4;
     }
 
     .content-layout {
@@ -44,18 +42,18 @@
 
     .summary {
       display: flex;
-      flex: 0 0 46%;
+      flex: 0 0 44%;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 0 22px 0 8px;
+      padding: 0 20px 0 10px;
       text-align: center;
     }
 
     .nick {
-      margin-bottom: 17px;
+      margin-bottom: 14px;
       color: var(--purple);
-      font-size: clamp(18px, 2.5vw, 20px);
+      font-size: clamp(18px, 2.6vw, 22px);
       font-weight: 800;
       letter-spacing: 0.2px;
     }
@@ -66,30 +64,43 @@
       justify-content: center;
       gap: 7px;
       width: 100%;
-      margin-top: 5px;
+      margin-top: 9px;
       font-size: 14px;
       font-weight: 700;
     }
 
-    .metric-label { color: var(--text); }
-    .metric-value { color: var(--gold); }
-    .metric-value.session { color: var(--green); }
-    .metric-value.previous { color: rgba(0, 0, 0, 0.32); }
-
-    .session-delta {
-      margin-left: 5px;
-      font-size: 12px;
-      font-weight: 800;
+    .metric-points {
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      margin-top: 0;
     }
 
-    .session-delta.positive { color: var(--green); }
-    .session-delta.negative { color: var(--red); }
-    .session-delta.neutral { color: var(--draw); }
+    .points-big {
+      color: var(--gold);
+      font-size: 28px;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .metric-label { color: var(--text); }
+    .metric-value { color: var(--gold); }
+
+    .metric-value.session.positive { color: var(--green); }
+    .metric-value.session.negative { color: var(--red); }
+    .metric-value.session.neutral { color: var(--draw); }
+
+    .metric-previous,
+    .metric-previous .metric-label,
+    .metric-previous .metric-value {
+      color: rgba(255, 255, 255, 0.38);
+      font-weight: 600;
+    }
 
     .divider {
       width: 2px;
-      min-height: 132px;
-      background: rgba(255, 255, 255, 0.9);
+      margin: 2px 0;
+      background: rgba(255, 255, 255, 0.85);
     }
 
     .history {
@@ -128,10 +139,11 @@
     .match-score {
       order: 1;
       color: var(--text);
-      font-size: 16px;
+      font-size: 17px;
       font-weight: 800;
       line-height: 1;
       white-space: nowrap;
+      letter-spacing: 0.3px;
     }
 
     .match-score.result-victoria { color: var(--green); }
@@ -228,14 +240,13 @@
     #widget { position: relative; }
 
     @media (max-width: 560px) {
-      .widget { padding: 12px; }
+      .widget { padding: 10px 10px 10px 8px; border-left-width: 5px; }
       .content-layout { min-height: 116px; }
-      .summary { flex-basis: 43%; padding-right: 12px; }
-      .nick { margin-bottom: 10px; font-size: 16px; }
-      .metric { display: block; margin-top: 7px; font-size: 11px; }
-      .metric-value { display: block; margin-top: 2px; }
-      .divider { min-height: 116px; }
-      .history { padding-left: 12px; }
+      .summary { flex-basis: 43%; padding-right: 10px; }
+      .nick { margin-bottom: 8px; font-size: 15px; }
+      .metric { margin-top: 6px; font-size: 11px; }
+      .points-big { font-size: 20px; }
+      .history { padding-left: 10px; }
       .history-title { font-size: 12px; }
       .matches { gap: 3px; }
       .match-score { font-size: 12px; }
@@ -250,21 +261,20 @@
     <div id="loading" class="state">Cargando...</div>
     <div id="error" class="state hidden"></div>
     <div id="content" class="hidden">
-      <div class="content-layout">
+      <div class="content-layout" style="border-left: 2px solid rgba(255, 255, 255, 0.9);">
         <section class="summary" aria-label="Resumen de puntos">
           <span id="nick" class="nick">Jugador...</span>
-          <div class="metric">
+          <div class="metric metric-points">
             <span class="metric-label">Puntos Premier</span>
-            <strong id="points" class="metric-value">-</strong>
+            <strong id="points" class="points-big">-</strong>
           </div>
           <div class="metric">
             <span class="metric-label">Puntos en esta sesión :</span>
-            <strong id="session-points" class="metric-value session">-</strong>
-            <span id="delta" class="session-delta neutral">0</span>
+            <strong id="session-points" class="metric-value session neutral">-</strong>
           </div>
-          <div class="metric">
+          <div class="metric metric-previous">
             <span class="metric-label">Sesión anterior :</span>
-            <strong id="previous-points" class="metric-value previous">-</strong>
+            <strong id="previous-points" class="metric-value">-</strong>
           </div>
         </section>
 
@@ -292,7 +302,6 @@
       const pointsEl = document.getElementById('points');
       const sessionPointsEl = document.getElementById('session-points');
       const previousPointsEl = document.getElementById('previous-points');
-      const deltaEl = document.getElementById('delta');
       const staleEl = document.getElementById('stale');
       const matchesEl = document.getElementById('matches');
       const reconnectEl = document.getElementById('reconnect');
@@ -345,6 +354,17 @@
         return `${m.playerTeamRounds}-${m.enemyTeamRounds}`;
       }
 
+      function fmtNumber(n) {
+        if (n === null || n === undefined || Number.isNaN(Number(n))) return '-';
+        return Number(n).toLocaleString('es-CL');
+      }
+
+      function fmtDelta(n) {
+        const d = Number(n) || 0;
+        const abs = Math.abs(d).toLocaleString('es-CL');
+        return (d > 0 ? '+' : d < 0 ? '-' : '') + abs;
+      }
+
       function getMapIconUrl(mapName) {
         if (!mapName) return '';
         return MAP_ICONS[mapName.toLowerCase()] || '';
@@ -375,12 +395,11 @@
 
       function render(state) {
         nickEl.textContent = state.nick || state.streamerId;
-        pointsEl.textContent = state.currentPoints !== null ? state.currentPoints : '-';
+        pointsEl.textContent = fmtNumber(state.currentPoints);
         const sessionDelta = Number(state.sessionDelta) || 0;
-        sessionPointsEl.textContent = `${sessionDelta >= 0 ? '+' : ''}${sessionDelta}`;
-        deltaEl.textContent = `${sessionDelta >= 0 ? '+' : ''}${sessionDelta}`;
-        deltaEl.className = 'session-delta ' + (sessionDelta > 0 ? 'positive' : sessionDelta < 0 ? 'negative' : 'neutral') + ' hidden';
-        previousPointsEl.textContent = state.previousSessionPoints ?? '-';
+        sessionPointsEl.textContent = fmtDelta(sessionDelta);
+        sessionPointsEl.className = 'metric-value session ' + (sessionDelta > 0 ? 'positive' : sessionDelta < 0 ? 'negative' : 'neutral');
+        previousPointsEl.textContent = fmtNumber(state.previousSessionPoints);
 
         if (state.pointsStale) staleEl.classList.remove('hidden');
         else staleEl.classList.add('hidden');

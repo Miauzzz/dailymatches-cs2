@@ -9,7 +9,6 @@
  {
    "provider" "1"
    "map" "1"
-   "player" "1"
-   "allplayers" "0"
+   "player_id" "1"
  }
 }
