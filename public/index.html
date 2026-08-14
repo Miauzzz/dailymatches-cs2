@@ -18,13 +18,13 @@
       --draw: #b7b7b7;
 
       /*Elo premier colors */
-      --4999: #b0b3b8; /* 0-4999  pts*/
-      --9999: #5ce1e6; /* 5000-9999 pts*/
-      --14999: #4a78d6; /* 10000-14999 pts*/
-      --19999: #8a2be2; /* 15000-19999 pts*/
-      --24999: #d32ce6; /* 20000-24999 pts*/
-      --29999: #eb4b4b; /* 25000-29999 pts*/
-      --30000: #ffd700; /* 30000+ pts*/
+      --elo-4999: #b0b3b8; /* 0-4999  pts*/
+      --elo-9999: #5ce1e6; /* 5000-9999 pts*/
+      --elo-14999: #4a78d6; /* 10000-14999 pts*/
+      --elo-19999: #8a2be2; /* 15000-19999 pts*/
+      --elo-24999: #d32ce6; /* 20000-24999 pts*/
+      --elo-29999: #eb4b4b; /* 25000-29999 pts*/
+      --elo-30000: #ffd700; /* 30000+ pts*/
       
     }
 
@@ -317,26 +317,25 @@
       const matchesEl = document.getElementById('matches');
       const reconnectEl = document.getElementById('reconnect');
 
-      // Reemplazá estas URLs por los íconos reales que quieras usar.
       const MAP_ICONS = {
-        'de_cache': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_cache.svg',
-        'de_ancient': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_ancient.svg',
-        'de_anubis': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_anubis.svg',
-        'de_dust2': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_dust2.svg',
-        'de_inferno': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_inferno.svg',
-        'de_mirage': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_mirage.svg',
-        'de_nuke': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_nuke.svg',
-        'de_overpass': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_overpass.svg',
-        'de_train': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_train.svg',
-        'de_vertigo': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_vertigo.svg',
-        'cs_italy': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_cs_italy.svg',
-        'cs_office': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_cs_office.svg'
+        'de_cache': '/map-icon-de_cache.svg',
+        'de_ancient': '/map-icon-de_ancient.svg',
+        'de_anubis': '/map-icon-de_anubis.svg',
+        'de_dust2': '/map-icon-de_dust2.svg',
+        'de_inferno': '/map-icon-de_inferno.svg',
+        'de_mirage': '/map-icon-de_mirage.svg',
+        'de_nuke': '/map-icon-de_nuke.svg',
+        'de_overpass': '/map-icon-de_overpass.svg',
+        'de_train': '/map-icon-de_train.svg',
+        'de_vertigo': '/map-icon-de_vertigo.svg',
+        'cs_italy': '/map-icon-cs_italy.svg',
+        'cs_office': '/map-icon-cs_office.svg'
       };
 
       const MODE_ICONS = {
-        'competitive': 'https://wiki-en.ckras.com/wiki/images/a/a5/Cs2-icon.jpg',
-        'premier': 'https://raw.githubusercontent.com/itzarty/csgo-rank-icons/refs/heads/main/logo/competitive_teams.svg',
-        'casual': 'https://wiki-en.ckras.com/wiki/images/a/a5/Cs2-icon.jpg',
+        'competitive': '/logo-Ranked.svg',
+        'premier': '/logo-Premier.svg',
+        'casual': 'https://wiki-en.ckras.com/wiki/images/a/a5/Cs2-icon.jpg'
       };
 
       const CACHE_KEY = `cs2_state_${window.location.search}`;
@@ -404,9 +403,21 @@
         } catch (e) { return null; }
       }
 
+      function getRankColor(points) {
+        if (points === null || points === undefined || Number.isNaN(Number(points))) return 'var(--gold)';
+        if (points < 5000) return 'var(--elo-4999)';
+        if (points < 10000) return 'var(--elo-9999)';
+        if (points < 15000) return 'var(--elo-14999)';
+        if (points < 20000) return 'var(--elo-19999)';
+        if (points < 25000) return 'var(--elo-24999)';
+        if (points < 30000) return 'var(--elo-29999)';
+        return 'var(--elo-30000)';
+      }
+
       function render(state) {
         nickEl.textContent = state.nick || state.streamerId;
         pointsEl.textContent = fmtNumber(state.currentPoints);
+        pointsEl.style.color = getRankColor(state.currentPoints);
         const sessionDelta = Number(state.sessionDelta) || 0;
         sessionPointsEl.textContent = fmtDelta(sessionDelta);
         sessionPointsEl.className = 'metric-value session ' + (sessionDelta > 0 ? 'positive' : sessionDelta < 0 ? 'negative' : 'neutral');
@@ -416,7 +427,7 @@
         else staleEl.classList.add('hidden');
 
         matchesEl.innerHTML = '';
-        const matches = (state.matches || []).slice().reverse();
+        const matches = state.matches || [];
 
         if (matches.length === 0) {
           const li = document.createElement('li');
