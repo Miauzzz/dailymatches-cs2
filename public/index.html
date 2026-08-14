@@ -299,26 +299,24 @@
 
       // Reemplazá estas URLs por los íconos reales que quieras usar.
       const MAP_ICONS = {
-        'de_ancient': 'https://placehold.co/38x38/3a3a3c/ffffff?text=A',
-        'de_anubis': 'https://placehold.co/38x38/3a3a3c/ffffff?text=AN',
-        'de_dust2': 'https://placehold.co/38x38/3a3a3c/ffffff?text=D2',
-        'de_inferno': 'https://placehold.co/38x38/3a3a3c/ffffff?text=IN',
-        'de_mirage': 'https://placehold.co/38x38/3a3a3c/ffffff?text=M',
-        'de_nuke': 'https://placehold.co/38x38/3a3a3c/ffffff?text=N',
-        'de_overpass': 'https://placehold.co/38x38/3a3a3c/ffffff?text=OP',
-        'de_train': 'https://placehold.co/38x38/3a3a3c/ffffff?text=T',
-        'de_vertigo': 'https://placehold.co/38x38/3a3a3c/ffffff?text=V',
-        'cs_italy': 'https://placehold.co/38x38/3a3a3c/ffffff?text=IT',
-        'cs_office': 'https://placehold.co/38x38/3a3a3c/ffffff?text=OFF'
+        'de_cache': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_cache.svg',
+        'de_ancient': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_ancient.svg',
+        'de_anubis': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_anubis.svg',
+        'de_dust2': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_dust2.svg',
+        'de_inferno': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_inferno.svg',
+        'de_mirage': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_mirage.svg',
+        'de_nuke': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_nuke.svg',
+        'de_overpass': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_overpass.svg',
+        'de_train': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_train.svg',
+        'de_vertigo': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_de_vertigo.svg',
+        'cs_italy': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_cs_italy.svg',
+        'cs_office': 'https://raw.githubusercontent.com/Juknum/counter-strike-icons/refs/heads/main/cs2/panorama/images/map_icons/map_icon_cs_office.svg'
       };
 
       const MODE_ICONS = {
-        'competitive': 'https://placehold.co/34x34/222222/ffffff?text=C',
-        'premier': 'https://placehold.co/34x34/222222/ffffff?text=P',
-        'casual': 'https://placehold.co/34x34/222222/ffffff?text=CA',
-        'deathmatch': 'https://placehold.co/34x34/222222/ffffff?text=DM',
-        'wingman': 'https://placehold.co/34x34/222222/ffffff?text=W',
-        'custom': 'https://placehold.co/34x34/222222/ffffff?text=CU'
+        'competitive': 'https://wiki-en.ckras.com/wiki/images/a/a5/Cs2-icon.jpg',
+        'premier': 'https://raw.githubusercontent.com/itzarty/csgo-rank-icons/refs/heads/main/logo/competitive_teams.svg',
+        'casual': 'https://wiki-en.ckras.com/wiki/images/a/a5/Cs2-icon.jpg',
       };
 
       const CACHE_KEY = `cs2_state_${window.location.search}`;
@@ -404,7 +402,7 @@
           li.className = 'match';
           const mapName = m.mapName || 'Mapa';
           const mode = m.mode || 'modo';
-          const mapIcon = renderIconFrame(getMapIconUrl(mapName), mapName, `icon-frame map-icon result-${m.result}`);
+          const mapIcon = renderIconFrame(getMapIconUrl(mapName), mapName, 'icon-frame map-icon');
           const modeIcon = renderIconFrame(getModeIconUrl(mode), mode, `icon-frame mode-icon result-${m.result}`);
           li.innerHTML = `
             <span class="match-map">${mapName}</span>
