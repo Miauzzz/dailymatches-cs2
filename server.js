@@ -27,9 +27,24 @@ const processedSignatures = new Set();
 const lastSeen = new Map();
 const MAX_MATCHES = 50;
 const ALLOWED_MODES = ['competitive', 'premier'];
+let devTestEnabled = process.env.DEVTEST === 'true';
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
+});
+
+app.get('/devtest', (req, res) => {
+  res.json({ devTestEnabled });
+});
+
+app.post('/devtest', (req, res) => {
+  const enabled = req.body?.enabled;
+  if (typeof enabled !== 'boolean') {
+    return res.status(400).json({ error: 'enabled debe ser un booleano' });
+  }
+  devTestEnabled = enabled;
+  console.log(`[DevTest] Modo devtest ${devTestEnabled ? 'ACTIVADO' : 'DESACTIVADO'}`);
+  res.json({ devTestEnabled });
 });
 
 function extractStreamerId(payload) {
@@ -115,8 +130,11 @@ async function processGsiPayload(payload) {
 
   const normalizedMode = finalMode?.toLowerCase?.();
   if (!ALLOWED_MODES.includes(normalizedMode)) {
-    console.warn(`[GSI] gameover ignorado: modo '${finalMode}' no permitido (solo ${ALLOWED_MODES.join('/')})`);
-    return;
+    if (!devTestEnabled) {
+      console.warn(`[GSI] gameover ignorado: modo '${finalMode}' no permitido (solo ${ALLOWED_MODES.join('/')})`);
+      return;
+    }
+    console.log(`[GSI] DevTest activo: capturando modo '${finalMode}' que normalmente se ignoraría`);
   }
 
   if (!finalMapName || !finalPlayerTeam) {

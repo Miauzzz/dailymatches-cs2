@@ -18,6 +18,7 @@ Widget para OBS que muestra en tiempo real las estadísticas de mis partidas de 
 - `POST /gsi` recibe el JSON de CS2 en cada actualización de estado.
 - Ignorar el spam de payloads y reaccionar **solo** cuando `map.phase` cambie a `gameover`.
 - Filtrar por modo de juego: solo persistir partidas cuyo `map.mode` sea `competitive` o `premier` (insensible a mayúsculas). Descartar casual, deathmatch, wingman, etc.
+- Modo `devtest`: activable mediante `POST /devtest` con `{ "enabled": true }` para capturar cualquier modo durante pruebas. Con `devtest` desactivado (default) se respeta el filtro de `competitive`/`premier`.
 - Extraer `streamerId` (SteamID64) del payload con estrategia tolerante: preferir `player.steamid`, con fallback a `provider.steamid`.
 - Si no existe un documento `Player` para ese `streamerId`, se auto-crea con `nick = player.name` (o `streamerId` si no llega nombre). Así nunca se pierde una partida por falta de registro previo.
 - Deduplicación por firma de partida `streamerId + mapName + playerTeamRounds + enemyTeamRounds`:
