@@ -24,6 +24,7 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 const processedSignatures = new Set();
+const lastSeen = new Map();
 const MAX_MATCHES = 50;
 
 app.get('/health', (req, res) => {
@@ -81,28 +82,40 @@ async function processGsiPayload(payload) {
     return;
   }
 
+  const mapName = payload?.map?.name;
+  const playerTeam = payload?.player?.team;
+  const { ct, t } = extractRounds(payload);
+
+  if (mapName && playerTeam && ct !== undefined && t !== undefined) {
+    lastSeen.set(streamerId, { mapName, playerTeam, ct, t });
+  }
+
   const phase = payload?.map?.phase;
   if (phase !== 'gameover') return;
 
-  const mapName = payload?.map?.name;
-  const playerTeam = payload?.player?.team;
+  const cached = lastSeen.get(streamerId) || {};
 
-  if (!mapName || !playerTeam) {
-    console.warn('[GSI] gameover sin mapName o player.team');
+  const finalMapName = mapName || cached.mapName;
+  const finalPlayerTeam = playerTeam || cached.playerTeam;
+  const finalCt = ct ?? cached.ct;
+  const finalT = t ?? cached.t;
+
+  if (!finalMapName || !finalPlayerTeam) {
+    console.warn('[GSI] gameover sin mapName o player.team (incluso con cache)');
+    console.warn('[GSI] Payload rechazado:', JSON.stringify({ map: payload?.map, player: payload?.player }));
     return;
   }
 
-  const { ct, t } = extractRounds(payload);
-  if (ct === undefined || t === undefined) {
-    console.warn('[GSI] gameover sin scores de equipos');
+  if (finalCt === undefined || finalT === undefined) {
+    console.warn('[GSI] gameover sin scores de equipos (incluso con cache)');
     return;
   }
 
-  const playerTeamRounds = playerTeam === 'CT' ? ct : t;
-  const enemyTeamRounds = playerTeam === 'CT' ? t : ct;
+  const playerTeamRounds = finalPlayerTeam === 'CT' ? finalCt : finalT;
+  const enemyTeamRounds = finalPlayerTeam === 'CT' ? finalT : finalCt;
   const result = calculateResult(playerTeamRounds, enemyTeamRounds);
 
-  const signature = buildSignature(streamerId, mapName, playerTeamRounds, enemyTeamRounds);
+  const signature = buildSignature(streamerId, finalMapName, playerTeamRounds, enemyTeamRounds);
   if (processedSignatures.has(signature)) return;
 
   let player = await Player.findOne({ steamId64: streamerId });
@@ -115,7 +128,7 @@ async function processGsiPayload(payload) {
 
   const last = player.matches[player.matches.length - 1];
   if (last &&
-      last.mapName === mapName &&
+      last.mapName === finalMapName &&
       last.playerTeamRounds === playerTeamRounds &&
       last.enemyTeamRounds === enemyTeamRounds) {
     processedSignatures.add(signature);
@@ -124,7 +137,7 @@ async function processGsiPayload(payload) {
 
   processedSignatures.add(signature);
 
-  console.log(`[GSI] Partida finalizada detectada para ${streamerId}: ${mapName} ${playerTeamRounds}-${enemyTeamRounds} (${result})`);
+  console.log(`[GSI] Partida finalizada detectada para ${streamerId}: ${finalMapName} ${playerTeamRounds}-${enemyTeamRounds} (${result})`);
 
   await new Promise(resolve => setTimeout(resolve, 45000));
 
@@ -143,7 +156,7 @@ async function processGsiPayload(payload) {
   }
 
   player.matches.push({
-    mapName,
+    mapName: finalMapName,
     playerTeamRounds,
     enemyTeamRounds,
     result,
