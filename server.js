@@ -57,23 +57,27 @@ async function getStreamerState(streamerId) {
   const player = await Player.findOne({ steamId64: streamerId });
 
   if (!player) {
-    return { streamerId, nick: streamerId, currentPoints: null, pointsStale: false, sessionDelta: 0, matches: [] };
+    return { streamerId, nick: streamerId, currentPoints: null, previousSessionPoints: null, pointsStale: false, sessionDelta: 0, matches: [] };
   }
 
   const all = player.matches || [];
   const sessionStartMs = getSessionStart().toDate().getTime();
 
-  const sessionDelta = all
-    .filter(m => m.playedAt && new Date(m.playedAt).getTime() >= sessionStartMs)
-    .reduce((sum, m) => sum + (m.pointsChange || 0), 0);
+  const sessionMatches = all.filter(m => m.playedAt && new Date(m.playedAt).getTime() >= sessionStartMs);
+  const previousSessionMatches = all.filter(m => m.playedAt && new Date(m.playedAt).getTime() < sessionStartMs);
+
+  const sessionDelta = sessionMatches.reduce((sum, m) => sum + (m.pointsChange || 0), 0);
 
   const latest = all[all.length - 1];
   const currentPoints = latest?.currentPremierPoints ?? null;
   const pointsStale = latest?.currentPremierPoints === null;
 
+  const lastPreviousMatch = previousSessionMatches[previousSessionMatches.length - 1];
+  const previousSessionPoints = lastPreviousMatch?.currentPremierPoints ?? null;
+
   const last5 = all.slice(-5).reverse();
 
-  return { streamerId, nick: player.nick || streamerId, currentPoints, pointsStale, sessionDelta, matches: last5 };
+  return { streamerId, nick: player.nick || streamerId, currentPoints, previousSessionPoints, pointsStale, sessionDelta, matches: last5 };
 }
 
 async function processGsiPayload(payload) {
@@ -86,10 +90,16 @@ async function processGsiPayload(payload) {
   const mapName = payload?.map?.name;
   const playerTeam = payload?.player?.team;
   const mode = payload?.map?.mode;
+  const playerName = payload?.player?.name;
   const { ct, t } = extractRounds(payload);
 
   if (mapName && playerTeam && mode && ct !== undefined && t !== undefined) {
     lastSeen.set(streamerId, { mapName, playerTeam, mode, ct, t });
+  }
+
+  if (playerName) {
+    const seen = lastSeen.get(streamerId) || {};
+    lastSeen.set(streamerId, { ...seen, playerName });
   }
 
   const phase = payload?.map?.phase;
@@ -127,12 +137,17 @@ async function processGsiPayload(payload) {
   const signature = buildSignature(streamerId, finalMapName, playerTeamRounds, enemyTeamRounds);
   if (processedSignatures.has(signature)) return;
 
+  const resolvedNick = payload?.player?.name || cached.playerName;
+
   let player = await Player.findOne({ steamId64: streamerId });
   if (!player) {
     player = await Player.create({
       steamId64: streamerId,
-      nick: payload?.player?.name || streamerId
+      nick: resolvedNick || streamerId
     });
+  } else if (resolvedNick && player.nick === streamerId) {
+    player.nick = resolvedNick;
+    await player.save();
   }
 
   const last = player.matches[player.matches.length - 1];
