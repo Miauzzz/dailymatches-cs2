@@ -19,7 +19,7 @@ Widget para OBS que muestra en tiempo real las estadísticas de mis partidas de 
 - Ignorar el spam de payloads y reaccionar **solo** cuando `map.phase` cambie a `gameover`.
 - Filtrar por modo de juego: solo persistir partidas cuyo `map.mode` sea `competitive` o `premier` (insensible a mayúsculas). Descartar casual, deathmatch, wingman, etc.
 - Modo `devtest`: activable mediante `POST /devtest` con `{ "enabled": true }` para capturar cualquier modo durante pruebas. Con `devtest` desactivado (default) se respeta el filtro de `competitive`/`premier`.
-- Extraer `streamerId` (SteamID64) del payload con estrategia tolerante: preferir `player.steamid`, con fallback a `provider.steamid`.
+- Extraer `streamerId` (SteamID64) del payload con estrategia tolerante: preferir `provider.steamid` (cuenta que corre el juego), con fallback a `player.steamid`. `player` puede reflejar al jugador observado al spectatear, por lo que `provider` es la fuente confiable de identidad del streamer.
 - Opcionalmente restringir por SteamID: si existe la variable de entorno `ALLOWED_STREAMER_IDS` (lista separada por comas), solo se procesan payloads de esos steamids. Esto evita que terceros usen la URL pública y contaminen la base de datos.
 - Si no existe un documento `Player` para ese `streamerId`, se auto-crea con `nick = player.name` (o `streamerId` si no llega nombre). Así nunca se pierde una partida por falta de registro previo.
 - Deduplicación por firma de partida `streamerId + mapName + playerTeamRounds + enemyTeamRounds`:

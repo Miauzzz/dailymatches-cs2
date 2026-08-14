@@ -126,7 +126,9 @@ app.put('/players/:steamId64', async (req, res) => {
 });
 
 function extractStreamerId(payload) {
-  return payload?.player?.steamid || payload?.provider?.steamid || null;
+  // provider.steamid = cuenta que corre el juego (siempre el streamer local).
+  // player.steamid = jugador observado (varia al spectatear). Usamos provider como fuente de verdad.
+  return payload?.provider?.steamid || payload?.player?.steamid || null;
 }
 
 function extractRounds(payload) {
@@ -180,22 +182,31 @@ async function processGsiPayload(payload) {
     return;
   }
 
+  const playerSteamId = payload?.player?.steamid;
+  const playerName = payload?.player?.name;
+  const mapPhase = payload?.map?.phase;
+  const mapName = payload?.map?.name;
+
   if (ALLOWED_STREAMER_IDS && !ALLOWED_STREAMER_IDS.has(streamerId)) {
-    console.warn(`[GSI] SteamID ${streamerId} no está en ALLOWED_STREAMER_IDS. Payload ignorado.`);
+    console.warn(`[GSI] SteamID ${streamerId}${playerName ? ` (${playerName})` : ''} no está en ALLOWED_STREAMER_IDS. fase=${mapPhase || '?'} mapa=${mapName || '?'}. Payload ignorado.`);
     return;
   }
 
-  const mapName = payload?.map?.name;
-  const playerTeam = payload?.player?.team;
+  // player refleja al jugador observado. Solo confiamos en team/name cuando el player es el streamer local (esta vivo).
+  const isLocalPlayer = !!playerSteamId && playerSteamId === streamerId;
+  if (playerSteamId && !isLocalPlayer) {
+    console.log(`[GSI] Spectating detectado para ${streamerId}: observando a ${playerName || playerSteamId}`);
+  }
+
+  const playerTeam = isLocalPlayer ? payload?.player?.team : null;
   const mode = payload?.map?.mode;
-  const playerName = payload?.player?.name;
   const { ct, t } = extractRounds(payload);
 
   if (mapName && playerTeam && mode && ct !== undefined && t !== undefined) {
     lastSeen.set(streamerId, { mapName, playerTeam, mode, ct, t });
   }
 
-  if (playerName) {
+  if (isLocalPlayer && playerName) {
     const seen = lastSeen.get(streamerId) || {};
     lastSeen.set(streamerId, { ...seen, playerName });
   }
