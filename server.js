@@ -28,6 +28,9 @@ const lastSeen = new Map();
 const MAX_MATCHES = 50;
 const ALLOWED_MODES = ['competitive', 'premier'];
 let devTestEnabled = process.env.DEVTEST === 'true';
+const ALLOWED_STREAMER_IDS = process.env.ALLOWED_STREAMER_IDS
+  ? new Set(process.env.ALLOWED_STREAMER_IDS.split(',').map(s => s.trim()))
+  : null;
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
@@ -45,6 +48,57 @@ app.post('/devtest', (req, res) => {
   devTestEnabled = enabled;
   console.log(`[DevTest] Modo devtest ${devTestEnabled ? 'ACTIVADO' : 'DESACTIVADO'}`);
   res.json({ devTestEnabled });
+});
+
+app.get('/players', async (req, res) => {
+  try {
+    const players = await Player.find({}, { steamId64: 1, nick: 1, matches: 1 }).lean();
+    const summary = players.map(p => ({
+      steamId64: p.steamId64,
+      nick: p.nick,
+      totalMatches: p.matches?.length || 0,
+      lastMatchAt: p.matches?.[p.matches.length - 1]?.playedAt || null
+    }));
+    res.json(summary);
+  } catch (err) {
+    console.error('[Admin] Error listando players:', err);
+    res.status(500).json({ error: 'Error listando players' });
+  }
+});
+
+app.get('/players/:steamId', async (req, res) => {
+  try {
+    const state = await getStreamerState(req.params.steamId);
+    res.json(state);
+  } catch (err) {
+    console.error('[Admin] Error obteniendo player:', err);
+    res.status(500).json({ error: 'Error obteniendo player' });
+  }
+});
+
+app.post('/players/:steamId/nick', async (req, res) => {
+  try {
+    const { steamId } = req.params;
+    const { nick } = req.body;
+    if (!nick || typeof nick !== 'string') {
+      return res.status(400).json({ error: 'nick debe ser un string' });
+    }
+
+    let player = await Player.findOne({ steamId64: steamId });
+    if (!player) {
+      player = await Player.create({ steamId64: steamId, nick });
+    } else {
+      player.nick = nick;
+      await player.save();
+    }
+
+    const state = await getStreamerState(steamId);
+    io.to(steamId).emit('initialState', state);
+    res.json({ ok: true, state });
+  } catch (err) {
+    console.error('[Admin] Error actualizando nick:', err);
+    res.status(500).json({ error: 'Error actualizando nick' });
+  }
 });
 
 function extractStreamerId(payload) {
@@ -99,6 +153,11 @@ async function processGsiPayload(payload) {
   const streamerId = extractStreamerId(payload);
   if (!streamerId) {
     console.warn('[GSI] Payload sin steamid identificable');
+    return;
+  }
+
+  if (ALLOWED_STREAMER_IDS && !ALLOWED_STREAMER_IDS.has(streamerId)) {
+    console.warn(`[GSI] SteamID ${streamerId} no está en ALLOWED_STREAMER_IDS. Payload ignorado.`);
     return;
   }
 
