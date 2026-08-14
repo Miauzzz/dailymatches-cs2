@@ -26,6 +26,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const processedSignatures = new Set();
 const lastSeen = new Map();
 const MAX_MATCHES = 50;
+const ALLOWED_MODES = ['competitive', 'premier'];
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
@@ -84,10 +85,11 @@ async function processGsiPayload(payload) {
 
   const mapName = payload?.map?.name;
   const playerTeam = payload?.player?.team;
+  const mode = payload?.map?.mode;
   const { ct, t } = extractRounds(payload);
 
-  if (mapName && playerTeam && ct !== undefined && t !== undefined) {
-    lastSeen.set(streamerId, { mapName, playerTeam, ct, t });
+  if (mapName && playerTeam && mode && ct !== undefined && t !== undefined) {
+    lastSeen.set(streamerId, { mapName, playerTeam, mode, ct, t });
   }
 
   const phase = payload?.map?.phase;
@@ -97,8 +99,15 @@ async function processGsiPayload(payload) {
 
   const finalMapName = mapName || cached.mapName;
   const finalPlayerTeam = playerTeam || cached.playerTeam;
+  const finalMode = mode || cached.mode;
   const finalCt = ct ?? cached.ct;
   const finalT = t ?? cached.t;
+
+  const normalizedMode = finalMode?.toLowerCase?.();
+  if (!ALLOWED_MODES.includes(normalizedMode)) {
+    console.warn(`[GSI] gameover ignorado: modo '${finalMode}' no permitido (solo ${ALLOWED_MODES.join('/')})`);
+    return;
+  }
 
   if (!finalMapName || !finalPlayerTeam) {
     console.warn('[GSI] gameover sin mapName o player.team (incluso con cache)');
