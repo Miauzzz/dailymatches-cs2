@@ -69,6 +69,7 @@ Player
 
 Match (subdocumento dentro de `matches`)
 - `mapName`: String
+- `mode`: String (modo de juego, ej. `competitive`, `premier`)
 - `playerTeamRounds`: Number
 - `enemyTeamRounds`: Number
 - `result`: String, enum `['victoria', 'empate', 'derrota']`

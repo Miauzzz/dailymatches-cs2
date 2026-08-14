@@ -297,6 +297,30 @@
       const matchesEl = document.getElementById('matches');
       const reconnectEl = document.getElementById('reconnect');
 
+      // Reemplazá estas URLs por los íconos reales que quieras usar.
+      const MAP_ICONS = {
+        'de_ancient': 'https://placehold.co/38x38/3a3a3c/ffffff?text=A',
+        'de_anubis': 'https://placehold.co/38x38/3a3a3c/ffffff?text=AN',
+        'de_dust2': 'https://placehold.co/38x38/3a3a3c/ffffff?text=D2',
+        'de_inferno': 'https://placehold.co/38x38/3a3a3c/ffffff?text=IN',
+        'de_mirage': 'https://placehold.co/38x38/3a3a3c/ffffff?text=M',
+        'de_nuke': 'https://placehold.co/38x38/3a3a3c/ffffff?text=N',
+        'de_overpass': 'https://placehold.co/38x38/3a3a3c/ffffff?text=OP',
+        'de_train': 'https://placehold.co/38x38/3a3a3c/ffffff?text=T',
+        'de_vertigo': 'https://placehold.co/38x38/3a3a3c/ffffff?text=V',
+        'cs_italy': 'https://placehold.co/38x38/3a3a3c/ffffff?text=IT',
+        'cs_office': 'https://placehold.co/38x38/3a3a3c/ffffff?text=OFF'
+      };
+
+      const MODE_ICONS = {
+        'competitive': 'https://placehold.co/34x34/222222/ffffff?text=C',
+        'premier': 'https://placehold.co/34x34/222222/ffffff?text=P',
+        'casual': 'https://placehold.co/34x34/222222/ffffff?text=CA',
+        'deathmatch': 'https://placehold.co/34x34/222222/ffffff?text=DM',
+        'wingman': 'https://placehold.co/34x34/222222/ffffff?text=W',
+        'custom': 'https://placehold.co/34x34/222222/ffffff?text=CU'
+      };
+
       const CACHE_KEY = `cs2_state_${window.location.search}`;
 
       function showError(message) {
@@ -321,6 +345,23 @@
 
       function formatScore(m) {
         return `${m.playerTeamRounds}-${m.enemyTeamRounds}`;
+      }
+
+      function getMapIconUrl(mapName) {
+        if (!mapName) return '';
+        return MAP_ICONS[mapName.toLowerCase()] || '';
+      }
+
+      function getModeIconUrl(mode) {
+        if (!mode) return '';
+        return MODE_ICONS[mode.toLowerCase()] || '';
+      }
+
+      function renderIconFrame(url, label, classes) {
+        if (url) {
+          return `<span class="${classes}" title="${label}"><img src="${url}" alt="${label}" loading="lazy"></span>`;
+        }
+        return `<span class="${classes}" title="${label}">${label.substring(0, 3).toUpperCase()}</span>`;
       }
 
       function cacheState(state) {
@@ -361,16 +402,20 @@
         matches.forEach(m => {
           const li = document.createElement('li');
           li.className = 'match';
+          const mapName = m.mapName || 'Mapa';
+          const mode = m.mode || 'modo';
+          const mapIcon = renderIconFrame(getMapIconUrl(mapName), mapName, `icon-frame map-icon result-${m.result}`);
+          const modeIcon = renderIconFrame(getModeIconUrl(mode), mode, `icon-frame mode-icon result-${m.result}`);
           li.innerHTML = `
-            <span class="match-map">${m.mapName || 'Mapa'}</span>
+            <span class="match-map">${mapName}</span>
             <span class="match-score result-${m.result}">${formatScore(m)}</span>
-            <span class="icon-frame map-icon result-${m.result}" title="${m.mapName || 'Mapa'}">MAP</span>
-            <span class="icon-frame mode-icon result-${m.result}" title="Modo de juego">MODE</span>
+            ${mapIcon}
+            ${modeIcon}
             <span class="match-result result-${m.result}">${m.result}</span>
           `;
           const meta = document.createElement('div');
           meta.className = 'match-meta';
-          meta.innerHTML = `<div>${formatDate(m.playedAt)}</div>`;
+          meta.innerHTML = `<div>${formatDate(m.playedAt)}</div><div>${mode}</div>`;
           li.appendChild(meta);
           matchesEl.appendChild(li);
         });
@@ -379,7 +424,7 @@
       }
 
       if (!streamerId) {
-        showError('Falta ?streamerId= en la URL');
+        showError('ID no ingresado');
         return;
       }
 

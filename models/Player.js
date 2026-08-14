@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const matchSchema = new mongoose.Schema({
   mapName: { type: String, required: true },
+  mode: { type: String, default: '' },
   playerTeamRounds: { type: Number, required: true },
   enemyTeamRounds: { type: Number, required: true },
   result: { type: String, enum: ['victoria', 'empate', 'derrota'], required: true },

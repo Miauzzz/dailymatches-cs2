@@ -282,6 +282,7 @@ async function processGsiPayload(payload) {
 
   player.matches.push({
     mapName: finalMapName,
+    mode: normalizedMode || finalMode || '',
     playerTeamRounds,
     enemyTeamRounds,
     result,
