@@ -52,10 +52,11 @@ app.post('/devtest', (req, res) => {
 
 app.get('/players', async (req, res) => {
   try {
-    const players = await Player.find({}, { steamId64: 1, nick: 1, matches: 1 }).lean();
+    const players = await Player.find({}, { steamId64: 1, nick: 1, alias: 1, matches: 1 }).lean();
     const summary = players.map(p => ({
       steamId64: p.steamId64,
       nick: p.nick,
+      alias: p.alias,
       totalMatches: p.matches?.length || 0,
       lastMatchAt: p.matches?.[p.matches.length - 1]?.playedAt || null
     }));
