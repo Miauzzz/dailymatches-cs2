@@ -13,6 +13,7 @@ const matchSchema = new mongoose.Schema({
 const playerSchema = new mongoose.Schema({
   steamId64: { type: String, required: true, unique: true, index: true },
   nick: { type: String, default: '' },
+  alias: { type: String, default: '' },
   matches: { type: [matchSchema], default: [] }
 }, { timestamps: true });
 

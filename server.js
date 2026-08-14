@@ -76,28 +76,51 @@ app.get('/players/:steamId', async (req, res) => {
   }
 });
 
-app.post('/players/:steamId/nick', async (req, res) => {
+app.post('/players', async (req, res) => {
   try {
-    const { steamId } = req.params;
-    const { nick } = req.body;
-    if (!nick || typeof nick !== 'string') {
-      return res.status(400).json({ error: 'nick debe ser un string' });
+    const { steamId64, nick, alias } = req.body;
+    if (!steamId64 || typeof steamId64 !== 'string') {
+      return res.status(400).json({ error: 'steamId64 es requerido' });
     }
 
-    let player = await Player.findOne({ steamId64: steamId });
+    let player = await Player.findOne({ steamId64 });
     if (!player) {
-      player = await Player.create({ steamId64: steamId, nick });
+      player = await Player.create({ steamId64, nick: nick || '', alias: alias || '' });
     } else {
-      player.nick = nick;
+      if (nick !== undefined) player.nick = nick;
+      if (alias !== undefined) player.alias = alias;
       await player.save();
     }
 
-    const state = await getStreamerState(steamId);
-    io.to(steamId).emit('initialState', state);
+    const state = await getStreamerState(steamId64);
+    io.to(steamId64).emit('initialState', state);
     res.json({ ok: true, state });
   } catch (err) {
-    console.error('[Admin] Error actualizando nick:', err);
-    res.status(500).json({ error: 'Error actualizando nick' });
+    console.error('[Admin] Error creando/actualizando player:', err);
+    res.status(500).json({ error: 'Error creando/actualizando player' });
+  }
+});
+
+app.put('/players/:steamId64', async (req, res) => {
+  try {
+    const { steamId64 } = req.params;
+    const { nick, alias } = req.body;
+
+    let player = await Player.findOne({ steamId64 });
+    if (!player) {
+      return res.status(404).json({ error: 'Player no encontrado' });
+    }
+
+    if (nick !== undefined) player.nick = nick;
+    if (alias !== undefined) player.alias = alias;
+    await player.save();
+
+    const state = await getStreamerState(steamId64);
+    io.to(steamId64).emit('initialState', state);
+    res.json({ ok: true, state });
+  } catch (err) {
+    console.error('[Admin] Error actualizando player:', err);
+    res.status(500).json({ error: 'Error actualizando player' });
   }
 });
 
@@ -146,7 +169,7 @@ async function getStreamerState(streamerId) {
 
   const last5 = all.slice(-5).reverse();
 
-  return { streamerId, nick: player.nick || streamerId, currentPoints, previousSessionPoints, pointsStale, sessionDelta, matches: last5 };
+  return { streamerId, nick: player.alias || player.nick || streamerId, currentPoints, previousSessionPoints, pointsStale, sessionDelta, matches: last5 };
 }
 
 async function processGsiPayload(payload) {

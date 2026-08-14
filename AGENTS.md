@@ -64,6 +64,7 @@ Widget para OBS que muestra en tiempo real las estadísticas de mis partidas de 
 Player
 - `steamId64`: String (SteamID64), requerido, único, indexado
 - `nick`: String (resuelto desde GSI `player.name` o el `streamerId` si no llega)
+- `alias`: String (opcional, override manual del nick; tiene prioridad sobre `nick`)
 - `matches`: array de subdocumentos Match (máximo 50 entradas, se conservan las más recientes)
 
 Match (subdocumento dentro de `matches`)
