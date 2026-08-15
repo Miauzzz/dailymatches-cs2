@@ -341,6 +341,8 @@ async function processGsiPayload(payload) {
 
   processedSignatures.add(signature);
 
+  // DEBUG: dump del map crudo para verificar el valor exacto de map.mode en CS2 (Premier vs Competitive)
+  console.log(`[GSI][DEBUG] map crudo para ${streamerId}:`, JSON.stringify(payload?.map || {}));
   console.log(`[GSI] Partida finalizada detectada para ${streamerId}: ${finalMapName} ${playerTeamRounds}-${enemyTeamRounds} (${result})`);
 
   await new Promise(resolve => setTimeout(resolve, 45000));
